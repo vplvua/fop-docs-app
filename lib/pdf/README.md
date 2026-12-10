@@ -1,10 +1,11 @@
 # `lib/pdf`
 
-Placeholder. Implemented in **S8 (acts)**.
+Act PDF rendering with `@react-pdf/renderer` (ADR
+[D-040](../../docs/adr/D-040-pdf-direct-call.md)): `act-template.tsx` is the React
+template, `render.ts` turns an act into a PDF buffer in the application process.
+Fonts (DejaVu Sans) are embedded as base64 modules in `fonts/`, so rendering
+needs neither network nor filesystem font lookup.
 
-Will contain: React + Tailwind → headless Chromium PDF renderer using
-`@sparticuz/chromium` packaged into the Vercel Function. NFR-PERF-03 targets
-≤ 8 s cold start; warm renders < 2 s.
+PDFs are rendered on demand from the act's snapshot fields and are not stored.
 
-Refs: [`docs/prd.md`](../../docs/prd.md) FR-ACT-04..06,
-[ADR D-028](../../docs/adr/D-028-pdf-local.md).
+Refs: [`docs/prd.md`](../../docs/prd.md) FR-ACT-04..09.

@@ -6,30 +6,39 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 <!-- END:nextjs-agent-rules -->
 
-## First-time setup (human, one-off)
-
-Перед першим деплоєм або pull env-змінних — користувач (не агент) має виконати інтерактивно:
+## First-time setup (local)
 
 ```bash
-nvm use                                  # Node 22, з .nvmrc
-npm install                              # тільки якщо ще не зроблено
-npx vercel login                         # один раз на машину
-npx vercel link                          # привʼязати локальний проект до Vercel-проекту
-npx vercel env pull .env.local --yes     # підтягнути POSTGRES_URL, BLOB_READ_WRITE_TOKEN і ін.
+nvm use                       # Node 22, з .nvmrc
+npm install
+cp .env.example .env.local    # POSTGRES_URL уже вказує на локальний Docker Postgres
+docker compose up -d          # Postgres 18 на localhost:5433
+npm run db:migrate            # застосувати міграції (scripts/migrate.mjs)
+npm run dev
 ```
 
-Інші ENV-змінні з [`NFR-SEC-02`](docs/prd.md) (PRIVATBANK_TOKEN, DUBIDOC_TOKEN, MOEOSBB_DB_URL,
-ADMIN_EMAIL, ADMIN_PASSWORD_HASH, SESSION_SECRET) — додаються через `vercel env add` для
-development/preview/production окремо. Шаблон у [`.env.example`](.env.example).
-
-Згенерувати auth-секрети локально перед `vercel env add`:
+Решта ENV-змінних з [`NFR-SEC-02`](docs/prd.md) описані в [`.env.example`](.env.example).
+Згенерувати auth-секрети:
 
 ```bash
 printf 'your-password' | node scripts/hash-password.mjs   # ADMIN_PASSWORD_HASH (argon2id)
 openssl rand -base64 48                                   # SESSION_SECRET (≥ 32 байти ентропії)
 ```
 
-Агент не може виконати ці кроки самостійно (інтерактивні prompts).
+## Infrastructure (Railway)
+
+Хостинг — Railway, проєкт `fop-docs-app`: сервіси `web` (Next.js), `Postgres`, `cron`
+(ADR [D-043](docs/adr/D-043-railway-hosting.md), [D-044](docs/adr/D-044-railway-cicd.md)).
+Проєкт **не використовує Vercel і Neon** — не пропонуй їхні продукти чи пакети.
+
+- Інфраструктура описана в [`.railway/railway.ts`](.railway/railway.ts). Зміни:
+  `railway config plan` (перегляд, безпечно) → `railway config apply`. Файл володіє
+  всім проєктом: ресурс, прибраний з файлу, буде **видалений** при apply.
+- Секрети — лише в змінних сервісів: `printf '%s' "$VALUE" | railway variable set KEY --stdin --service web`.
+  У файл і в чат значення не потрапляють.
+- Міграції БД застосовуються автоматично перед кожним деплоєм (`scripts/migrate.mjs`).
+- Прод-база доступна лише приватною мережею Railway; публічного доступу немає.
+- Усі сторінки адмінки — `force-dynamic` (layout-и route-груп): білд не має доступу до БД.
 
 ## Requirements
 
@@ -45,9 +54,9 @@ Before planning or implementing any substantive change, read:
 4. openspec/specs/<capability> — current accepted behavior
 5. docs/adr/ — accepted architecture decisions
 
-Before any deploy or DB migration, read [`docs/operations.md`](docs/operations.md) —
-dev vs production use **separate Neon branches**, so `npm run db:migrate` only touches
-dev; production must be migrated separately (recipe in the runbook).
+Before any deploy, infrastructure change or manual DB operation, read
+[`docs/operations.md`](docs/operations.md) — deploy, automatic migrations, backups/restore
+and cron on Railway.
 
 ## Architecture (hard import boundaries)
 
@@ -76,10 +85,10 @@ npm run qa     # lint → format:check → typecheck → test:run → build → 
 ## Тести
 
 - **Unit (Vitest + happy-dom):** `tests/unit/<domain>/*.test.ts` — чисті функції, схеми Zod, branded-types.
-- **Integration smoke (з S2+):** `tests/integration/<capability>/*.smoke.ts` — реальна Neon test-БД через Drizzle (D-038), без mock-ів.
+- **Integration smoke (з S2+):** `tests/integration/<capability>/*.smoke.ts` — реальна test-БД (локальний Docker Postgres) через Drizzle (D-038), без mock-ів.
 - **E2E (Playwright, з S2+):** `tests/e2e/*.spec.ts` — 3-5 critical paths.
 - **HTTP-моки зовнішніх API:** MSW через `tests/mocks/handlers/<provider>.ts` (D-039). НЕ використовувати inline `vi.mock` на fetch.
-- **DB:** не мокати — реальна test-БД (Neon branch). MoeOSBB MySQL мокується на рівні сервісного шару (`lib/external-apis/moeosbb/`).
+- **DB:** не мокати — реальна test-БД (локальний Docker Postgres). MoeOSBB MySQL мокується на рівні сервісного шару (`lib/external-apis/moeosbb/`).
 
 ## UI / Design system
 

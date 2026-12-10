@@ -9,21 +9,30 @@
  * Usage:
  *   node scripts/seed-classification-test.mjs
  *
- * Requires POSTGRES_URL in .env.local (run `vercel env pull .env.local` first).
+ * Requires POSTGRES_URL in .env.local (local Docker Postgres, see docker-compose.yml).
  */
 
-import { config } from "dotenv";
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
-config({ path: resolve(import.meta.dirname, "../.env.local") });
+import { Pool } from "pg";
+
+const envFile = resolve(import.meta.dirname, "../.env.local");
+if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 if (!process.env.POSTGRES_URL) {
-  console.error("POSTGRES_URL not set. Run: vercel env pull .env.local");
+  console.error("POSTGRES_URL not set. Run `docker compose up -d` and fill .env.local.");
   process.exit(1);
 }
 
-const { neon } = await import("@neondatabase/serverless");
-const sql = neon(process.env.POSTGRES_URL);
+const pool = new Pool({ connectionString: process.env.POSTGRES_URL, max: 1 });
+
+/** Tagged-template query helper: interpolations become $n parameters; resolves to rows. */
+async function sql(strings, ...values) {
+  const text = strings.reduce((acc, part, i) => acc + (i === 0 ? "" : `$${i}`) + part, "");
+  const { rows } = await pool.query(text, values);
+  return rows;
+}
 
 // ── 1. Clients ──────────────────────────────────────────────────────────────
 
@@ -210,6 +219,8 @@ const testPayments = [
 for (const p of testPayments) {
   await insertPayment(p);
 }
+
+await pool.end();
 
 console.log("\n=== Done ===");
 console.log(`

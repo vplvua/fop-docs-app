@@ -167,8 +167,8 @@
 - **FR-ACT-04:** При генерації акту копіюються snapshot-поля: `client_snapshot` (name, legal_id, address, bank_name, bank_account, email), `contract_snapshot` (number, signed_date), `unit_price`, `quantity`, `quantity_unit`, `edo_provider`.
 - **FR-ACT-05:** `service_description` автогенерується за шаблоном залежно від `service_type`: `access` → "Доступ до сервісу за період {quantity} {quantity_unit}"; `sms` → "СМС-розсилка {quantity} {quantity_unit}"; `other` — заповнюється вручну.
 - **FR-ACT-06:** Адмін може редагувати `service_description` у статусі `draft`; для `vchasno_external` редагування і регенерація PDF дозволені в будь-якому статусі.
-- **FR-ACT-07:** PDF рендериться **локально** через HTML+React+Tailwind → headless Chromium у Vercel Function; зовнішнє API htmldocs.com не використовується.
-- **FR-ACT-08:** Згенерований PDF зберігається у Vercel Blob (приватний), посилання — у `Act.pdf_file_url`.
+- **FR-ACT-07:** PDF рендериться **локально** в процесі застосунку через React-шаблон і `@react-pdf/renderer` (D-040); зовнішні рендер-сервіси не використовуються.
+- **FR-ACT-08:** PDF не зберігається: рендериться на вимогу зі snapshot-полів акту; `Act.pdf_file_url` містить лише маркер `generated` (D-040, D-043).
 - **FR-ACT-09:** Адмін може перегенерувати PDF з картки акту; для `dubidoc`-актів рекомендовано робити це лише до `sent_to_edo`, для `vchasno_external` — будь-коли.
 - **FR-ACT-10:** Для актів `service_type = other` адмін заповнює `unit_price`, `quantity`, `service_description` вручну.
 
@@ -267,7 +267,7 @@
 
 - **NFR-PERF-01:** Час від polling-події ПриватБанку до запису `Payment` у БД — `< 5 с`.
 - **NFR-PERF-02:** Класифікація одного платежу (happy path → акт у БД) — `< 2 с`.
-- **NFR-PERF-03:** Рендер PDF одного акту: `< 8 с` (cold start Chromium на Vercel), `< 2 с` (warm).
+- **NFR-PERF-03:** Рендер PDF одного акту: `< 2 с`.
 - **NFR-PERF-04:** Відправка акту в Дубідок (`POST /documents`) — `< 3 с` round-trip.
 - **NFR-PERF-05:** End-to-end від polling-події до акту в Дубідок — `< 60 с` у happy path.
 - **NFR-PERF-06:** Polling статусу Дубідок (`GET /documents/{id}` поштучно) — `< 1 с` на запит.
@@ -276,10 +276,10 @@
 
 ### 4.2 Безпека (`NFR-SEC-*`)
 
-- **NFR-SEC-01:** Усі credentials і ключі зберігаються лише в env, ніколи в БД, ніколи в коді. Управління через `vercel env` (preview / development / production окремо).
-- **NFR-SEC-02:** Обов'язкові env-змінні: `PRIVATBANK_TOKEN`, `FOP_BANK_ACCOUNT` (рахунок ФОПа, з якого PrivatBank API тягне виписку — параметр `acc`; **не** плутати з друкованим IBAN у реквізитах акту `fop_requisites.bankAccount`), `DUBIDOC_TOKEN`, `MOEOSBB_DB_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `SESSION_SECRET`. Auto-provisioned: `POSTGRES_URL`, `BLOB_READ_WRITE_TOKEN`.
+- **NFR-SEC-01:** Усі credentials і ключі зберігаються лише в env, ніколи в БД, ніколи в коді. Управління — змінні сервісів Railway (`railway variable set KEY --stdin`); локально — `.env.local`.
+- **NFR-SEC-02:** Обов'язкові env-змінні: `PRIVATBANK_TOKEN`, `FOP_BANK_ACCOUNT` (рахунок ФОПа, з якого PrivatBank API тягне виписку — параметр `acc`; **не** плутати з друкованим IBAN у реквізитах акту `fop_requisites.bankAccount`), `DUBIDOC_TOKEN`, `MOEOSBB_DB_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `SESSION_SECRET`. Додатково: `POSTGRES_URL` (reference на Railway Postgres), `CRON_SECRET`, `DUBIDOC_ORGANIZATION_ID`, `MOEOSBB_SYNC_URL`, `MOEOSBB_SYNC_TOKEN` — повний перелік у `.env.example`.
 - **NFR-SEC-03:** Пароль зберігається тільки як argon2id хеш.
-- **NFR-SEC-04:** TLS обов'язковий у production (auto-провіжен Vercel).
+- **NFR-SEC-04:** TLS обов'язковий у production (сертифікат custom domain видає Railway).
 - **NFR-SEC-05:** MySQL "Моє ОСББ" доступний з окремим read-only користувачем (`GRANT SELECT` only).
 - **NFR-SEC-06:** В логах поля з ключами `*token*`, `*password*`, `*secret*`, `*url*` redacted.
 - **NFR-SEC-07:** Жодних webhook endpoint-ів у MVP — зменшення поверхні атаки.
@@ -287,7 +287,7 @@
 
 ### 4.3 Логування і моніторинг (`NFR-LOG-*`)
 
-- **NFR-LOG-01:** Усі логи — **structured JSON у stdout** (pino або еквівалент); Vercel автоматично збирає в Vercel Logs.
+- **NFR-LOG-01:** Усі логи — **structured JSON у stdout** (pino або еквівалент); збирає Railway (логи сервісу).
 - **NFR-LOG-02:** Поля log-event-а: `timestamp`, `level`, `event` (machine-readable), `payment_id`/`client_id`/`act_id` (де релевантно), `details`.
 - **NFR-LOG-03:** Обов'язково логуються: усі state-transitions `Payment.status` і `Act.status`; усі виклики зовнішніх API (timestamp, endpoint, status, latency); cron-задачі (start/end/counts); login-події (success/failure, IP, email).
 - **NFR-LOG-04:** Тіло запиту/відповіді зовнішніх API логується тільки на `level=debug` за прапором `DEBUG_API=true`.
@@ -296,12 +296,12 @@
 
 ### 4.4 Доступність і резервне копіювання (`NFR-AVAIL-*`)
 
-- **NFR-AVAIL-01:** Production deploy через push у `main` (Vercel GitHub Integration); preview deploy на pull request.
-- **NFR-AVAIL-02:** Rollback — через Vercel UI ("Promote to Production" попередньої версії).
-- **NFR-AVAIL-03:** Neon Postgres з увімкненим PITR (point-in-time recovery, ≥ 7 днів).
-- **NFR-AVAIL-04:** Phase 1: щотижневий `pg_dump` → Vercel Blob (encrypted).
-- **NFR-AVAIL-05:** PDF файли у Vercel Blob backup не потребують — регенерувальні зі snapshot-полів акту.
-- **NFR-AVAIL-06:** Health endpoint `/api/health` повертає 200 + JSON зі статусом БД, Vercel Blob, останнього sync.
+- **NFR-AVAIL-01:** Production deploy через push у `main` (Railway auto-deploy, D-044); міграції БД — у pre-deploy. Preview-деплоїв немає.
+- **NFR-AVAIL-02:** Rollback — redeploy попереднього деплою в Railway.
+- **NFR-AVAIL-03:** Railway Postgres з розкладом бекапів тому: daily + weekly (D-043).
+- **NFR-AVAIL-04:** Перед ризикованими операціями з даними — ручний `pg_dump` (рецепт у `docs/operations.md`).
+- **NFR-AVAIL-05:** PDF файли бекапу не потребують — регенерувальні зі snapshot-полів акту.
+- **NFR-AVAIL-06:** Health endpoint `/api/health` повертає 200 + JSON; використовується як healthcheck деплою.
 
 ### 4.5 Масштабованість (`NFR-SCALE-*`)
 
@@ -316,28 +316,28 @@
 ### 5.1 Стек (`TC-STACK-*`)
 
 - **TC-STACK-01:** Next.js (App Router), TypeScript strict; Server Components за замовчуванням, `'use client'` тільки де потрібна інтерактивність.
-- **TC-STACK-02:** Node.js 24 LTS (поточна LTS на дату запуску).
+- **TC-STACK-02:** Node.js 22+ (`.nvmrc`, `engines`).
 - **TC-STACK-03:** Tailwind CSS + shadcn/ui (компоненти копіюються в проект, не npm-залежність).
-- **TC-STACK-04:** UI-стек для PDF: HTML + React + Tailwind, рендер через headless Chromium (`@sparticuz/chromium`) у Vercel Function.
+- **TC-STACK-04:** PDF: React-шаблон на `@react-pdf/renderer`, рендер у процесі застосунку (D-040).
 - **TC-STACK-05:** Авторизація — email/password (argon2id), session у Postgres + HTTP-only cookie. Без NextAuth/Clerk у MVP.
-- **TC-STACK-06:** Конфігурація проекту — `vercel.ts` (TypeScript), не `vercel.json`.
+- **TC-STACK-06:** Конфігурація інфраструктури — `.railway/railway.ts` (Railway IaC, D-043).
 - **TC-STACK-07:** В Next.js 16 використовується `proxy.ts` замість `middleware.ts` (за поточними conventions Next.js).
 
 ### 5.2 Хостинг (`TC-HOST-*`)
 
-- **TC-HOST-01:** Хостинг — **Vercel** (Fluid Compute, повний Node.js runtime). Edge Functions не використовуються (compatibility issues з Chromium і Node-only бібліотеками).
-- **TC-HOST-02:** Cron-задачі — Vercel Cron Jobs, оголошені в `vercel.ts`. Стартові розклади: ПриватБанк polling `0 * * * *`, Дубідок polling `0 */6 * * *`, "Моє ОСББ" sync `0 0 * * *` (всередині handler-а перевіряється `Settings.moeosbb_sync_schedule` і дата).
-- **TC-HOST-03:** Auto-deploy через Vercel GitHub Integration; manual rollback через Vercel UI. Production deploy НЕ блокується failing GitHub Actions у MVP.
-- **TC-HOST-04:** Branching — trunk-based на `main`; feature branches тільки для preview deploy і review.
+- **TC-HOST-01:** Хостинг — **Railway** (сервіс `web`, довгоживучий Node.js-процес `next start`, регіон EU West) — D-043.
+- **TC-HOST-02:** Cron-задачі — Railway-сервіс `cron` (`0 * * * *`), диспетчер `scripts/cron-dispatch.mjs`: ПриватБанк polling щогодини, Дубідок polling кожні 6 годин, "Моє ОСББ" sync о 04:00 UTC (всередині handler-а перевіряється `Settings.moeosbb_sync_schedule` і дата).
+- **TC-HOST-03:** Auto-deploy з `main` у Railway; rollback — redeploy попереднього деплою. Production deploy НЕ блокується failing GitHub Actions у MVP (D-044).
+- **TC-HOST-04:** Branching — trunk-based на `main`; feature branches для review.
 - **TC-HOST-05:** Жодних секретів у GitHub repo або GitHub Actions secrets (крім тестових fixtures).
 
 ### 5.3 База даних і storage (`TC-DB-*`)
 
-- **TC-DB-01:** Основна БД — **PostgreSQL через Neon** (Vercel Marketplace), `POSTGRES_URL` auto-provisioned.
+- **TC-DB-01:** Основна БД — **Railway Postgres 18** у приватній мережі проєкту; `POSTGRES_URL` — reference-змінна на `Postgres.DATABASE_URL` (D-043).
 - **TC-DB-02:** Локальна БД відокремлена від БД "Моє ОСББ" (різний інстанс).
-- **TC-DB-03:** Storage PDF — **Vercel Blob** (приватний), `BLOB_READ_WRITE_TOKEN` auto-provisioned.
-- **TC-DB-04:** ORM/міграції — drizzle / prisma / kysely (вибір фіксується при першій реалізації).
-- **TC-DB-05:** Vercel Postgres і Vercel KV не використовуються (продукти сунесені — використовується Marketplace).
+- **TC-DB-03:** Окремого storage для PDF немає — рендер на вимогу (FR-ACT-08).
+- **TC-DB-04:** ORM/міграції — Drizzle (`drizzle-orm/node-postgres`, D-038); міграції застосовує `scripts/migrate.mjs`.
+- **TC-DB-05:** Сервіси Vercel і Neon не використовуються (D-043).
 - **TC-DB-06:** ON DELETE поведінка: `Contract.client_id`, `Payment.client_id`, `Act.client_id`, `Act.payment_id` → `RESTRICT`; `Payment.act_id` → `SET NULL`.
 - **TC-DB-07:** UNIQUE constraints: `Payment.bank_transaction_id`; `(Act.client_id, Act.act_date, Act.number)`.
 
@@ -345,7 +345,7 @@
 
 - **TC-INTEG-01:** ПриватБанк Автоклієнт API — read-only HTTP-клієнт; реюз коду з `~/Projects/privatbank-telegram-bot`.
 - **TC-INTEG-02:** Дубідок API — Premium-план (обов'язковий для полів `date`, `number`, `amount`, `participants[]`); реюз HTTP-клієнта з `~/Projects/zbory_v2` (без webhook-логіки).
-- **TC-INTEG-03:** MySQL "Моє ОСББ" — read-only `SELECT` з таблиці `osbb_users`; connection через `MOEOSBB_DB_URL`. Мережевий доступ до приватного MySQL з Vercel — TBD (IP whitelist через Vercel Pro предсказуваний egress / окремий sync-gateway / реюз patterns).
+- **TC-INTEG-03:** MySQL "Моє ОСББ" — read-only `SELECT` з таблиці `osbb_users`; connection через `MOEOSBB_DB_URL`. Мережевий доступ вирішено PHP sync-ендпоінтом на хостингу (`MOEOSBB_SYNC_URL` + Bearer-токен), див. `specs/moeosbb-sync`.
 - **TC-INTEG-04:** Вчасно — без API-інтеграції; тільки ручний канал (`vchasno_external`).
 - **TC-INTEG-05:** PDF генерується локально; хмарне htmldocs.com API НЕ використовується (PII не виходить за периметр).
 - **TC-INTEG-06:** Семантика домену: enum `Client.edo_provider` має значення `dubidoc` (default) і `vchasno_external`. Розширення (інші EDO) — за рішенням у Phase 3+.
@@ -409,7 +409,7 @@
 | **Вчасно**     | EDO-провайдер (vchasno.ua), ручний канал без API           |
 | **EDO**        | Electronic Document Operator (абстракція над провайдерами) |
 | **snapshot**   | Immutable копія значень на момент створення акту           |
-| **PITR**       | Point-in-Time Recovery (Neon Postgres)                     |
+| **PITR**       | Point-in-Time Recovery (безперервні бекапи Postgres)       |
 
 Повний глосарій і приклади даних — у [`prd-rationale.md § 12`](prd-rationale.md).
 

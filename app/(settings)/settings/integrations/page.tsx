@@ -37,8 +37,8 @@ export default async function IntegrationsPage() {
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Токени та credentials налаштовуються через Vercel Environment Variables і не відображаються
-        тут.
+        Токени та credentials налаштовуються через змінні середовища сервісу (Railway) і не
+        відображаються тут.
       </p>
     </div>
   );

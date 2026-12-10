@@ -50,19 +50,20 @@ PRD rationale and edge-case worked examples: [`docs/prd-rationale.md`](../docs/p
   inspired tokens (`colors.*`, `typography.*`). **No hex literals, no
   ad-hoc Tailwind shades** outside of token mapping.
 - **Validation:** Zod 4 (`zod`) with branded types where identity matters.
-- **Data layer:** Drizzle ORM (`drizzle-orm/neon-http`) over Postgres on Neon
-  (Vercel Marketplace integration). Schema-first in `lib/db/schema/*.ts`.
-  Migrations checked-in under `lib/db/migrations/` (`drizzle-kit generate` /
-  `drizzle-kit migrate`). HTTP driver = no `db.transaction()`; switch to
-  `neon-serverless` Pool when transactions land (S6/S8).
+- **Data layer:** Drizzle ORM (`drizzle-orm/node-postgres`, one `pg` pool) over
+  Railway Postgres 18 (ADR D-043). Schema-first in `lib/db/schema/*.ts`.
+  Migrations checked-in under `lib/db/migrations/` (`drizzle-kit generate`),
+  applied by `scripts/migrate.mjs` (pre-deploy on Railway, `npm run db:migrate`
+  locally). `db` and `dbPool` are the same instance; `dbPool` is a legacy alias.
 - **External:** PrivatBank Автоклієнт (S6), Дубідок Premium (S9), MoeOSBB
   read-only MySQL (S11), Vchasno (manual external flow, S10).
-- **Hosting:** Vercel (Fluid Compute, Node 22). `vercel.ts` via
-  `@vercel/config/v1` (replaces `vercel.json`). Crons registered per slice.
+- **Hosting:** Railway (services `web`, `Postgres`, `cron`; EU West). Infra as
+  code in `.railway/railway.ts`. Hourly `cron` service fans out to
+  `/api/cron/*` via `scripts/cron-dispatch.mjs`. Runbook: `docs/operations.md`.
 - **Logging:** `pino` (JSON) with redact paths covering every secret in
   `.env.example`. `LOG_LEVEL` env (debug in dev, info in prod).
 - **Tests:** Vitest + happy-dom (unit), MSW for HTTP mocks (D-039), Drizzle
-  - Neon test branch for integration smoke (D-038), Playwright for E2E
+  - local Docker Postgres for integration smoke (D-038), Playwright for E2E
     (added with S2+).
 - **Quality gates:** oxlint (correctness/suspicious/perf as error;
   pedantic as warn; plugins: typescript/unicorn/oxc/react/react-perf/
@@ -89,9 +90,7 @@ Hard import boundaries (enforced by `.oxlintrc.json`):
 - `lib/logging/` — pino logger (live).
 - `lib/observability/` — `integration_health` writers/readers (live).
 - `lib/auth/` — sessions, argon2id, rate-limit (S1).
-- `lib/blob/` — Vercel Blob wrapper for act PDFs (S8).
-- `lib/pdf/` — React + Tailwind → headless Chromium via
-  `@sparticuz/chromium` (S8).
+- `lib/pdf/` — act PDF template + renderer on `@react-pdf/renderer` (D-040).
 - `lib/external-apis/{privatbank,dubidoc,moeosbb}/` — provider HTTP/MySQL
   clients (S6 / S9 / S11).
 - `lib/i18n/` — placeholder for future locales; MVP is UA-only.
@@ -147,8 +146,8 @@ Phase 0 setup (S0) was the bootstrap — no OpenSpec change required.
   Soft-archive only, never hard delete history.
 - **No HTTP-fetch mocks via inline `vi.mock`.** Use MSW handlers in
   `tests/mocks/handlers/<provider>.ts` (D-039).
-- **No mocked DB.** Integration smoke runs against a real Neon branch
-  (D-038). MoeOSBB MySQL is mocked at the service layer only.
+- **No mocked DB.** Integration smoke runs against a real Postgres
+  (local Docker, D-038). MoeOSBB MySQL is mocked at the service layer only.
 
 ---
 
