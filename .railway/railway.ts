@@ -6,9 +6,12 @@
 // This file owns the whole project: a resource removed from here is deleted on
 // the next apply. Secrets are never written here — `preserve()` keeps the value
 // already stored in Railway (set with `railway variable set KEY --stdin`).
-import { defineRailway, postgres, preserve, project, service } from "railway/iac";
+import { defineRailway, github, postgres, preserve, project, service } from "railway/iac";
 
 const REGION = "ams"; // EU West (Amsterdam)
+
+// Both app services build from `main`: a push deploys them automatically (D-044).
+const REPO = github("vplvua/fop-docs-app", { branch: "main" });
 
 export default defineRailway(() => {
   const db = postgres("Postgres", {
@@ -17,6 +20,7 @@ export default defineRailway(() => {
   });
 
   const web = service("web", {
+    source: REPO,
     build: { builder: "RAILPACK" },
     preDeploy: "node scripts/migrate.mjs",
     start: "npm run start",
@@ -43,6 +47,7 @@ export default defineRailway(() => {
   // the three /api/cron/* endpoints (see scripts/cron-dispatch.mjs). It calls
   // the web service over its stable Railway domain, independent of custom DNS.
   const cron = service("cron", {
+    source: REPO,
     build: { builder: "RAILPACK", buildCommand: "echo 'cron service: no build step'" },
     start: "node scripts/cron-dispatch.mjs",
     replicas: { [REGION]: 1 },

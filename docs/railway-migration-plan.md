@@ -33,17 +33,17 @@ Vercel Cron-и у `vercel.ts`; домен `docs.moeosbb.com` → Vercel. Vercel 
 
 ## Що лишилось
 
-1. **DNS (людина):** у зоні `moeosbb.com` замінити CNAME `docs` на `b0g489ck.up.railway.app`.
-   До цього адмінка доступна за `https://web-production-41ad6f22.up.railway.app`.
-2. **Логін паролем у браузері** — перевірено лише сесією, створеною напряму в БД.
-3. **Перші планові запуски:** `dubidoc-poll` (00/06/12/18 UTC) і `moeosbb-sync` (04:00 UTC) —
+1. **DNS (людина):** додати TXT-запис `_railway-verify.docs` (значення — `railway domain status
+docs.moeosbb.com --service web`). CNAME уже замінено, але без TXT Railway не видає
+   сертифікат для `docs.moeosbb.com`.
+2. **Перші планові запуски:** `dubidoc-poll` (00/06/12/18 UTC) і `moeosbb-sync` (04:00 UTC) —
    глянути `railway cron list --service cron` і банер здоровʼя на дашборді.
-4. **Merge гілки `migrate-to-railway` у `main`**, після чого додати GitHub-джерело сервісам
-   у `.railway/railway.ts` (auto-deploy). До merge джерело підключати не можна: `main`
-   ще містить код під Neon.
-5. **Через 1–2 тижні:** видалити Vercel-проєкт і Neon-інтеграцію, локальні `.vercel/`,
+3. **Через 1–2 тижні:** видалити Vercel-проєкт і Neon-інтеграцію, локальні `.vercel/`,
    `.env.vercel-check`, `.env.local.neon-backup`, рядок `NEON_PROD_URL` з `.env.local`;
-   вимкнути плагін `vercel` у `.claude/settings.local.json`.
+   вимкнути плагін `vercel` у `.claude/settings.local.json`; `openspec archive migrate-to-railway`.
+
+Зроблено після merge (2026-12-10): логін паролем перевірено власником; сервісам `web` і
+`cron` підключено GitHub-джерело (`main`) — auto-deploy працює.
 
 ## Відкат
 
