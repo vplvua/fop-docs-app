@@ -25,14 +25,15 @@
 ## 4. Перевірка і перемикання
 
 - [x] 4.1 Smoke на `*.up.railway.app`: сторінки під сесією, PDF акту, cron-ендпоінт без секрету → 401, запуск `cron` → `privatbank-poll` 200
-- [ ] 4.1a Логін паролем у браузері (людина)
-- [ ] 4.2 Домен `docs.moeosbb.com`: додано в Railway; заміна CNAME `docs` → `b0g489ck.up.railway.app` (людина)
+- [x] 4.1a Логін паролем у браузері (людина)
+- [x] 4.2 Домен `docs.moeosbb.com`: додано в Railway; CNAME `docs` → `b0g489ck.up.railway.app` замінено
+- [ ] 4.2a TXT `_railway-verify.docs` для видачі сертифіката (людина)
 - [x] 4.3 Перший щогодинний запуск `cron` відпрацював
 
 ## 5. Документація
 
 - [x] 5.1 ADR D-043 (хостинг, переглядає D-034) і D-044 (CI/CD, переглядає D-035); індекс ADR
 - [x] 5.2 `docs/operations.md` — переписати під Railway
-- [ ] 5.3 `AGENTS.md`, `README.md`, `docs/prd.md`, `openspec/project.md`, `tests/mocks/README.md`, `docs/current-state.md`
-- [ ] 5.4 Після merge у `main`: додати `source: github("vplvua/fop-docs-app")` сервісам `web` і `cron` у `.railway/railway.ts` → `railway config apply` (auto-deploy)
+- [x] 5.3 `AGENTS.md`, `README.md`, `docs/prd.md`, `openspec/project.md`, `tests/mocks/README.md`, `docs/current-state.md`
+- [x] 5.4 Після merge у `main`: додати `source: github("vplvua/fop-docs-app")` сервісам `web` і `cron` у `.railway/railway.ts` → `railway config apply` (auto-deploy)
 - [ ] 5.5 Після стабільної роботи: видалити Vercel-проєкт і Neon (людина), `.vercel/`, `.env.vercel-check`

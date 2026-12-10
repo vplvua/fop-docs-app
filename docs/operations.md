@@ -26,7 +26,8 @@ Railway-проєкт `fop-docs-app`, середовище `production`, регі
 
 ## Деплой коду
 
-- **Основний шлях:** `git push` у `main` → Railway збирає й викочує `web`.
+- **Основний шлях:** `git push` у `main` → Railway збирає й викочує `web` і `cron`
+  (GitHub-джерело в `.railway/railway.ts`).
 - **Вручну** (гілка, гаряча правка): `railway up --service web` — деплоїть **локальний
   стан робочої теки**, не git.
 
@@ -43,8 +44,7 @@ railway logs --service web --build
 **Rollback:** `railway redeploy` попереднього деплою (або в UI: Deployments → Redeploy).
 Міграції назад не відкочуються — schema-зміни робити additive.
 
-Сервіс `cron` передеплоювати треба лише при зміні `scripts/cron-dispatch.mjs` або
-`scripts/cron-schedule.mjs`: `railway up --service cron`.
+Сервіс `cron` після деплою нічого не запускає — чекає свого розкладу.
 
 ---
 
@@ -156,8 +156,16 @@ docker run --rm -e U="postgresql://…" -v "$PWD/backups:/in:ro" postgres:18 \
 
 ## Домен
 
-`docs.moeosbb.com` — custom domain сервісу `web`: CNAME `docs` → `b0g489ck.up.railway.app`
-(зона `moeosbb.com`, DNS-панель хостингу). Сертифікат видає Railway автоматично.
+`docs.moeosbb.com` — custom domain сервісу `web`. У зоні `moeosbb.com` (DNS-панель хостингу)
+потрібні **два** записи:
+
+| Тип   | Імʼя                   | Значення                                |
+| ----- | ---------------------- | --------------------------------------- |
+| CNAME | `docs`                 | `b0g489ck.up.railway.app`               |
+| TXT   | `_railway-verify.docs` | `railway-verify=…` (див. команду нижче) |
+
+Без TXT-запису Railway не підтверджує володіння доменом і не видає сертифікат — браузер
+показує попередження про чужий сертифікат (`*.up.railway.app`).
 
 ```bash
 railway domain status docs.moeosbb.com --service web
