@@ -64,6 +64,8 @@
 | D-040 | PDF генерація напряму з server action, без HTTP-hop                                | [D-040-pdf-direct-call.md](D-040-pdf-direct-call.md)                 |
 | D-041 | Матчинг клієнта: спершу ЄДРПОУ, потім договір                                      | [D-041-edrpou-first-matching.md](D-041-edrpou-first-matching.md)     |
 | D-042 | Ручне розділення платежу на кілька актів (переглядає D-007)                        | [D-042-payment-split.md](D-042-payment-split.md)                     |
+| D-043 | Хостинг і інфраструктура: Railway + Railway Postgres (переглядає D-034)            | [D-043-railway-hosting.md](D-043-railway-hosting.md)                 |
+| D-044 | CI/CD: Railway auto-deploy з `main`, міграції в pre-deploy (переглядає D-035)      | [D-044-railway-cicd.md](D-044-railway-cicd.md)                       |
 
 ## Як посилатись на ADR
 

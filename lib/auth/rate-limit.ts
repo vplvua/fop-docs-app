@@ -63,8 +63,8 @@ export async function recordFailure(ip: string): Promise<void> {
 
 /**
  * On success: insert a success row AND clear prior failures for this IP so
- * the window starts fresh. HTTP driver has no `db.transaction()`; the two
- * statements run sequentially. Worst-case race: a parallel failed attempt
+ * the window starts fresh. The two statements run sequentially (no
+ * transaction — not worth it here). Worst-case race: a parallel failed attempt
  * lands between them, leaving a stray failed row whose count will not
  * exceed 1 — the next request resets it again on success.
  */

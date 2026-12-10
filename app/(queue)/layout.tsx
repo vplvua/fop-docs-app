@@ -1,5 +1,11 @@
 import { TopBar } from "../components/top-bar";
 
+// Every page under this layout reads the database (TopBar queue counter at the
+// very least) and sits behind auth, so nothing here may be prerendered at build
+// time: the build has no database access and a static page would freeze a
+// build-time snapshot of the data.
+export const dynamic = "force-dynamic";
+
 export default function QueueLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">

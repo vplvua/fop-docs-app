@@ -51,6 +51,6 @@ tests/mocks/
 
 - **MoeOSBB MySQL** — викликається не через fetch, а через `mysql2` (D-004). MSW
   не перехоплює DB-протоколи. Для нього — окрема стратегія: real MySQL у
-  Docker / Neon branch або mock на рівні `lib/external-apis/moeosbb/` сервіса.
-- **DB (Neon Postgres)** — інтеграційні тести бігають на реальній test-БД
-  (Neon branch) per ADR D-024, не мокаються.
+  Docker або mock на рівні `lib/external-apis/moeosbb/` сервіса.
+- **DB (Postgres)** — інтеграційні тести бігають на реальній test-БД
+  (локальний Docker Postgres) per ADR D-024/D-043, не мокаються.

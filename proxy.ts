@@ -3,13 +3,13 @@ import { type NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME, clearedSessionCookie, validateSession } from "@/lib/auth";
 
 /**
- * Next.js 16 Proxy (renamed from Middleware). Runs on Node (Fluid Compute),
- * so `lib/auth` — which talks to Neon over HTTP — works here directly.
+ * Next.js 16 Proxy (renamed from Middleware). Runs on the Node runtime, so
+ * `lib/auth` — which talks to Postgres through node-postgres — works here directly.
  *
  * Q-S1-1: Next 16's `NextRequest` does NOT expose `request.ip` or `geo`
  * (see `node_modules/next/dist/server/web/spec-extension/request.d.ts`).
- * Client IP is parsed from `x-forwarded-for` (first hop = real client on
- * Vercel) with `x-real-ip` as a fallback for local/dev scenarios. IP is
+ * Client IP is parsed from `x-forwarded-for` (first hop = real client behind
+ * the Railway edge) with `x-real-ip` as a fallback for local/dev scenarios. IP is
  * not used in the gate itself — it's recorded on session creation and
  * checked by the rate limiter inside `signIn` server action.
  */

@@ -16,7 +16,7 @@ function requireSecret(): string {
   if (!s) {
     throw new Error(
       "SESSION_SECRET is not set. Generate with `openssl rand -base64 48` " +
-        "and add via `vercel env add SESSION_SECRET` (see AGENTS.md).",
+        "and set it in .env.local / Railway service variables (see AGENTS.md).",
     );
   }
   return s;

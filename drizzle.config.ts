@@ -7,7 +7,7 @@ if (existsSync(".env.local")) {
 
 if (!process.env.POSTGRES_URL) {
   throw new Error(
-    "POSTGRES_URL is not set. Run `vercel env pull .env.local --yes` first (see AGENTS.md).",
+    "POSTGRES_URL is not set. Run `docker compose up -d` and fill .env.local (see AGENTS.md).",
   );
 }
 

@@ -54,4 +54,4 @@ Audit log entry created (id: log_xyz789)
 
 ## Risks / rollback
 
-<!-- Що може зламатись? Як відкотити? (Vercel "Promote to Production" попередньої версії — D-035.) -->
+<!-- Що може зламатись? Як відкотити? (Railway: redeploy попереднього деплою — D-044.) -->

@@ -1,0 +1,18 @@
+# Local development database (replaces the Neon dev branch, ADR D-043).
+#   docker compose up -d      # start
+#   npm run db:migrate        # apply migrations
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fop_docs
+      POSTGRES_PASSWORD: fop_docs
+      POSTGRES_DB: fop_docs
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - fop_docs_pgdata:/var/lib/postgresql
+
+volumes:
+  fop_docs_pgdata:

@@ -1,115 +1,167 @@
-# Operations runbook — деплой і міграції
+# Operations runbook — Railway
 
-Операційний посібник: як викочувати код і застосовувати DB-міграції на різні
-середовища. Читати перед будь-яким деплоєм або міграцією на production.
-
----
-
-## Середовища і бази
-
-Neon-інтеграція (`neon-fop-docs`, Neon project `odd-tree-94681936`) привʼязана до
-Vercel-проекту з **окремою гілкою на кожне середовище**:
-
-| Vercel env          | Neon branch      | Звідки конекшн                                       |
-| ------------------- | ---------------- | ---------------------------------------------------- |
-| Development         | dev-гілка        | `vercel env pull .env.local` (читабельна)            |
-| Production, Preview | production-гілка | Sensitive — через `vercel env pull` **не читається** |
-
-Перевірити розкладку: `vercel env ls` показує два окремі записи `POSTGRES_URL`
-(`Development` і `Production, Preview`) — різні значення, різні бази.
-
-> **Важливо.** І рантайм (`lib/db/index.ts`), і drizzle (`drizzle.config.ts`)
-> читають **лише** `POSTGRES_URL`. Тож «куди піде міграція» цілком визначається
-> тим, яке значення `POSTGRES_URL` у момент запуску.
+Операційний посібник: деплой, міграції, змінні, cron, бекапи й відновлення.
+Архітектурні рішення — [D-043](adr/D-043-railway-hosting.md) (хостинг) і
+[D-044](adr/D-044-railway-cicd.md) (CI/CD).
 
 ---
 
-## Міграція на **development** (дефолт)
+## Що де працює
 
-`.env.local` містить dev-конекшн (його заповнює `vercel env pull .env.local`),
-тож звичайний запуск бʼє саме в dev-гілку:
+Railway-проєкт `fop-docs-app`, середовище `production`, регіон EU West (Amsterdam):
 
-```bash
-npm run db:migrate          # drizzle-kit migrate, читає POSTGRES_URL з .env.local
-```
+| Сервіс     | Що це                                                         | Доступ                                                       |
+| ---------- | ------------------------------------------------------------- | ------------------------------------------------------------ |
+| `web`      | Next.js (`next start`), pre-deploy `node scripts/migrate.mjs` | `docs.moeosbb.com`, `web-production-41ad6f22.up.railway.app` |
+| `Postgres` | PostgreSQL 18, том з бекапами daily + weekly                  | лише приватна мережа (`postgres.railway.internal`)           |
+| `cron`     | щогодини `node scripts/cron-dispatch.mjs`                     | без домену; викликає `web` по HTTPS                          |
 
-Попередження `'@neondatabase/serverless' can only connect ... through a websocket`
-— **штатне**, не помилка.
+Уся конфігурація — у [`.railway/railway.ts`](../.railway/railway.ts). Локальна тека
+привʼязана до проєкту командою `railway link` (один раз на машину, після `railway login`).
 
----
-
-## Міграція на **production**
-
-Локальний `npm run db:migrate` прод **не зачіпає** — це інша Neon-гілка. Кроки:
-
-1. **Дістати production connection string.** Прод-`POSTGRES_URL` позначений
-   Sensitive у Vercel і назад не вичитується. Беремо з Neon-консолі:
-   Vercel → Storage → інтеграція Neon → **Open in Neon** → перемкнути Branch на
-   **production** → **Connect** → скопіювати **pooled** рядок (у хості є `-pooler`),
-   роль `neondb_owner`, база `neondb`.
-
-2. **Запустити migrate проти прод-URL.** `drizzle.config.ts` примусово вантажить
-   `.env.local` (і перетер би shell-змінну), тож тимчасово прибираємо його:
-
-   ```bash
-   mv .env.local .env.local.bak
-   POSTGRES_URL="<prod-pooled-url>" npx drizzle-kit migrate
-   mv .env.local.bak .env.local
-   ```
-
-   Застосуються лише ще не накатані міграції (журнал drizzle на проді вже містить
-   попередні).
-
-3. **Перевірити** в Neon SQL Editor на production-гілці:
-
-   ```sql
-   SELECT count(*) FROM drizzle.__drizzle_migrations;   -- кількість зросла
-   ```
-
-> Якщо міграція — лише data-change (UPDATE/INSERT у seed), її можна замість кроку 2
-> виконати руками в Neon SQL Editor на прод-гілці. drizzle потім просто пропустить
-> idempotent-міграцію. Але журнал лишиться неузгодженим — тож drizzle-kit чистіший.
+Локальна розробка використовує окрему базу — Postgres 18 у Docker
+(`docker compose up -d`, порт 5433). Прод-база з локальної машини недосяжна.
 
 ---
 
 ## Деплой коду
 
+- **Основний шлях:** `git push` у `main` → Railway збирає й викочує `web`.
+- **Вручну** (гілка, гаряча правка): `railway up --service web` — деплоїть **локальний
+  стан робочої теки**, не git.
+
+Перед стартом нової версії Railway виконує `node scripts/migrate.mjs`; якщо міграція
+падає — деплой зупиняється, працює попередня версія. Нова версія отримує трафік після
+успішного `/api/health`.
+
 ```bash
-npx vercel deploy --prod        # = npx vercel --prod
+railway service status --all      # стан сервісів
+railway logs --service web        # логи застосунку (pino JSON)
+railway logs --service web --build
 ```
 
-- Деплоїть **локальний стан робочої теки**, не git. Перед запуском переконайся,
-  що потрібний коміт уже в робочій теці (tree чистий).
-- `vercel.ts` (framework, **crons**) читається під час білду — нові/змінені cron
-  розклади реєструються автоматично. Перевірити: Vercel → Project → Settings →
-  Cron Jobs.
-- Якщо проект підʼєднаний до Git — простіший шлях `git push` (auto-deploy).
+**Rollback:** `railway redeploy` попереднього деплою (або в UI: Deployments → Redeploy).
+Міграції назад не відкочуються — schema-зміни робити additive.
+
+Сервіс `cron` передеплоювати треба лише при зміні `scripts/cron-dispatch.mjs` або
+`scripts/cron-schedule.mjs`: `railway up --service cron`.
 
 ---
 
-## Зміна `match-act-to-sample` — акт за зразком (одноразовий runbook)
+## Міграції БД
 
-Schema-зміна (`acts.fop_snapshot`, міграція `0011_add_act_fop_snapshot`) + бекенд +
-масова перегенерація вже виданих актів. Порядок:
+```bash
+npm run db:generate     # згенерувати SQL з lib/db/schema (drizzle-kit)
+npm run db:migrate      # застосувати локально (scripts/migrate.mjs, POSTGRES_URL з .env.local)
+```
 
-1. **Dev:** `npm run db:migrate` (застосовує `0011` на dev-гілці).
-2. **Заповнити реквізити** в адмінці: **Налаштування → Реквізити** (без них акти
-   не генеруються — генерація падає, акт лишається `draft`).
-   ⚠️ Поле `bankAccount` у реквізитах — це IBAN для **друку в акті**. Воно НЕ
-   замінює env-змінну `FOP_BANK_ACCOUNT`, з якої PrivatBank Автоклієнт API тягне
-   виписку платежів (`acc`-параметр, `lib/external-apis/privatbank/poll.ts`).
-   Це один фізичний рахунок у двох місцях для двох споживачів — `FOP_BANK_ACCOUNT`
-   лишається обовʼязковою env-змінною (NFR-SEC-02), видалення ламає polling.
-3. **Деплой коду** (див. вище).
-4. **Production-міграція окремо** — `0011` НЕ застосовується локальним
-   `npm run db:migrate`. Виконати рецепт «Міграція на production» з
-   prod-`POSTGRES_URL` (additive nullable-колонка, безпечно).
-5. **Масова перегенерація:** Дашборд → «Ручні дії» → **Перегенерувати всі акти**.
-   Ідемпотентно (можна запускати повторно). Бекфілить `fop_snapshot` з поточних
-   реквізитів і перерендерює PDF.
-   ⚠️ **Ризик (свідомо прийнятий):** торкається й уже підписаних / відправлених в
-   ЕДО актів — перезаписує локальний PDF/`pdf_file_url`. Повторної відправки в ЕДО
-   **не робить**.
+На production окремого кроку **немає**: закомічена міграція застосовується автоматично
+при наступному деплої. Перевірити — рядок `Migrations up to date (N applied).` у логах
+деплою.
+
+---
+
+## Зміни інфраструктури
+
+```bash
+railway config plan     # показує, що зміниться; нічого не чіпає
+railway config apply    # застосовує
+```
+
+`.railway/railway.ts` володіє всім проєктом: ресурс, прибраний з файлу, буде
+**видалений**. Якщо план показує `destroy` для `Postgres` або його тому — зупинитися.
+
+### Змінні середовища
+
+Перелік — у `.railway/railway.ts` (секція `env`) і в [`.env.example`](../.env.example).
+Секрети позначені `preserve()`: значення живе лише в Railway.
+
+```bash
+railway variable list --service web                                   # імена й значення
+printf '%s' "$VALUE" | railway variable set KEY --stdin --service web  # задати / змінити
+```
+
+Нова змінна: спершу задати значення командою вище, потім додати `KEY: preserve()` у
+`.railway/railway.ts` і `railway config apply`. Зміна змінної перезапускає сервіс.
+
+`CRON_SECRET` сервіс `cron` бере посиланням на `web.CRON_SECRET` — міняти лише у `web`.
+
+---
+
+## Cron
+
+Railway дозволяє один розклад на сервіс, тому `cron` стартує щогодини (`0 * * * *`, UTC)
+і сам вирішує, що викликати ([`scripts/cron-schedule.mjs`](../scripts/cron-schedule.mjs)):
+
+| Ендпоінт                    | Коли                                                   |
+| --------------------------- | ------------------------------------------------------ |
+| `/api/cron/privatbank-poll` | щогодини                                               |
+| `/api/cron/dubidoc-poll`    | 00, 06, 12, 18 UTC                                     |
+| `/api/cron/moeosbb-sync`    | 04:00 UTC (handler ще перевіряє розклад з налаштувань) |
+
+```bash
+railway cron list --service cron          # останні запуски і їхній статус
+railway cron run --service cron --yes     # позачерговий запуск
+railway logs --service cron               # що саме викликалось і з яким статусом
+```
+
+Запуск зі статусом, відмінним від успішного, означає, що хоча б один ендпоінт відповів
+не-2xx — деталі в логах `cron` (`cron.dispatch`) і `web` (`cron.*_error`). Усі три задачі
+ідемпотентні, а на дашборді є кнопки ручного запуску.
+
+---
+
+## Бекапи і відновлення
+
+Том `Postgres` бекапиться Railway за розкладом: **daily** (зберігається ~6 днів) і
+**weekly** (~27 днів).
+
+```bash
+railway postgres pitr schedule list --service Postgres
+railway postgres pitr backup --help       # позаплановий бекап / список / відновлення
+```
+
+### Ручний дамп (перед ризикованою операцією з даними)
+
+База не має публічної адреси, тому на час дампу створюється TCP-проксі:
+
+```bash
+railway tcp-proxy create --port 5432 --service Postgres
+railway variable list --service Postgres --json   # PGUSER, PGPASSWORD, RAILWAY_TCP_PROXY_DOMAIN/PORT
+docker run --rm -e U="postgresql://USER:PASS@HOST:PORT/railway" -v "$PWD/backups:/out" postgres:18 \
+  sh -c 'pg_dump -Fc --no-owner --no-acl -n public -n drizzle -f /out/railway-$(date +%F).dump "$U"'
+railway tcp-proxy list --service Postgres --json  # взяти id
+railway tcp-proxy delete <id> --service Postgres --yes
+```
+
+`backups/` у `.gitignore`. Проксі після дампу **видаляти** — інакше база лишається
+відкритою в інтернет (хай і з паролем).
+
+### Відновлення з дампу
+
+У порожню базу (нова або після `drop schema public cascade; drop schema drizzle cascade;
+create schema public;`):
+
+```bash
+docker run --rm -e U="postgresql://…" -v "$PWD/backups:/in:ro" postgres:18 \
+  sh -c 'pg_restore --no-owner --no-acl -d "$U" /in/<файл>.dump'
+```
+
+Єдина очікувана помилка — `schema "public" already exists`. Журнал міграцій
+(`drizzle.__drizzle_migrations`) приїжджає з дампом, тож наступний деплой нічого зайвого
+не застосує. Локальну базу відновлювати так само через
+`docker compose exec -T postgres pg_restore --no-owner --no-acl -U fop_docs -d fop_docs < backups/<файл>.dump`.
+
+---
+
+## Домен
+
+`docs.moeosbb.com` — custom domain сервісу `web`: CNAME `docs` → `b0g489ck.up.railway.app`
+(зона `moeosbb.com`, DNS-панель хостингу). Сертифікат видає Railway автоматично.
+
+```bash
+railway domain status docs.moeosbb.com --service web
+```
 
 ---
 
@@ -123,42 +175,19 @@ Schema-зміна (`acts.fop_snapshot`, міграція `0011_add_act_fop_snaps
 - **Нові акти** підхоплюють змінену назву одразу.
 - **Вже видані акти** зберігають стару назву, доки не запустити
   **«Перегенерувати всі акти»** (Дашборд → «Ручні дії») — перегенерація
-  перераховує `service_description` з поточних назв. Той самий runbook і ризики,
-  що й вище.
+  перераховує `service_description` з поточних назв. Перегенерація ідемпотентна, але торкається й уже підписаних /
+  відправлених в ЕДО актів (перезаписує PDF-маркер, повторно в ЕДО **не** відправляє).
 
 ---
 
-## Зміна `add-annual-tariff` — річний платіж зі знижкою (runbook)
-
-Schema-зміна (`acts.amount`, `acts.billing_period`, міграція
-`0012_add_act_amount_billing_period`) + розпізнавання річного платежу в
-класифікації. Порядок:
-
-1. **Dev:** `npm run db:migrate` (застосовує `0012` на dev-гілці). Міграція додає
-   `amount` (бекфіл існуючих рядків = `unit_price × quantity`, далі NOT NULL) і
-   `billing_period` (default `monthly`).
-2. **Деплой коду** (див. вище).
-3. **Production-міграція окремо** — `0012` НЕ застосовується локальним
-   `npm run db:migrate`. Виконати рецепт «Міграція на production» з
-   prod-`POSTGRES_URL` (additive колонки + бекфіл, безпечно).
-4. **Налаштувати знижку** (за потреби): **Налаштування → Тарифи** → «Річний платіж
-   (знижка)» — поле «Оплачених місяців за рік» (ключ `settings.annual_paid_months`,
-   дефолт **10** = «плати за 10 місяців, отримай 12»). Річна ціна тарифу = місячна
-   ціна × це число. **Не діє** для клієнтів з індивідуальною ціною доступу.
-
-Платіж, що точно дорівнює річній ціні (напр. 2000 при тарифі 200), стає актом на
-**12 шт.** із сумою = фактичному платежу; `amount` на акті — джерело суми в PDF,
-UI та в payload Дубідок (де передається в **копійках**, `round(amount × 100)`).
-
 ---
 
-## Золоте правило послідовності
+## Правило для змін поведінки
 
-**Зміна поведінки = деплой коду + міграція прод-бази. Обидва кроки.**
+Код і міграція їдуть одним деплоєм: міграція застосовується перед стартом нової версії.
+Тому schema-зміна має бути сумісною з **попередньою** версією коду (additive: нова
+nullable-колонка, нова таблиця), інакше між міграцією і перемиканням трафіку стара
+версія впаде.
 
-Data-міграція без деплою коду нічого не дасть, якщо новий код-шлях ще не в проді
-(і навпаки — новий код може очікувати дані/схему, яких ще нема). Порядок між ними
-зазвичай неважливий для data-only змін; для schema-змін спершу міграція, потім код.
-
-**Фінальна перевірка** — відкрий відповідну сторінку на проді й переконайся, що
-зміна видима в реальному UI, а не лише в БД.
+**Фінальна перевірка** — відкрий відповідну сторінку на проді й переконайся, що зміна
+видима в реальному UI, а не лише в БД.
