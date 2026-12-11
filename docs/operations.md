@@ -14,7 +14,7 @@ Railway-проєкт `fop-docs-app`, середовище `production`, регі
 | ---------- | ------------------------------------------------------------- | ------------------------------------------------------------ |
 | `web`      | Next.js (`next start`), pre-deploy `node scripts/migrate.mjs` | `docs.moeosbb.com`, `web-production-41ad6f22.up.railway.app` |
 | `Postgres` | PostgreSQL 18, том з бекапами daily + weekly                  | лише приватна мережа (`postgres.railway.internal`)           |
-| `cron`     | щогодини `node scripts/cron-dispatch.mjs`                     | без домену; викликає `web` по HTTPS                          |
+| `cron`     | кожні 15 хв `node scripts/cron-dispatch.mjs`                  | без домену; викликає `web` по HTTPS                          |
 
 Уся конфігурація — у [`.railway/railway.ts`](../.railway/railway.ts). Локальна тека
 привʼязана до проєкту командою `railway link` (один раз на машину, після `railway login`).
@@ -96,14 +96,19 @@ printf '%s' "$VALUE" | railway variable set KEY --stdin --service web  # зад�
 
 ## Cron
 
-Railway дозволяє один розклад на сервіс, тому `cron` стартує щогодини (`0 * * * *`, UTC)
-і сам вирішує, що викликати ([`scripts/cron-schedule.mjs`](../scripts/cron-schedule.mjs)):
+Railway дозволяє один розклад на сервіс, тому `cron` стартує кожні 15 хвилин
+(`*/15 * * * *`, UTC), питає у `web`, що зараз треба запустити (`GET /api/cron/due`,
+логіка — [`lib/cron/due-jobs.ts`](../lib/cron/due-jobs.ts)), і викликає ці ендпоінти.
+Інтервали задаються в адмінці: **Налаштування → Інтеграції**; зміни діють з наступного
+запуску, без деплою.
 
-| Ендпоінт                    | Коли                                                   |
-| --------------------------- | ------------------------------------------------------ |
-| `/api/cron/privatbank-poll` | щогодини                                               |
-| `/api/cron/dubidoc-poll`    | 00, 06, 12, 18 UTC                                     |
-| `/api/cron/moeosbb-sync`    | 04:00 UTC (handler ще перевіряє розклад з налаштувань) |
+| Ендпоінт                    | Коли (типові налаштування)                             | Налаштування                   |
+| --------------------------- | ------------------------------------------------------ | ------------------------------ |
+| `/api/cron/privatbank-poll` | щогодини                                               | «ПриватБанк (хв.)», кратне 15  |
+| `/api/cron/dubidoc-poll`    | 00, 06, 12, 18 UTC                                     | «Дубідок (год.)»               |
+| `/api/cron/moeosbb-sync`    | 04:00 UTC (handler ще перевіряє розклад з налаштувань) | «Моє ОСББ sync» (день, не час) |
+
+Більшість запусків нічого не викликають (у логах `cron.due` з порожнім `jobs`) — це норма.
 
 ```bash
 railway cron list --service cron          # останні запуски і їхній статус

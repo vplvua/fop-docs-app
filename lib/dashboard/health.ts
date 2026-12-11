@@ -42,7 +42,11 @@ export function deriveHealth(row: IntegrationHealth | undefined): DerivedHealth 
  * the dashboard so a service that has never run still renders a banner.
  */
 export const DASHBOARD_INTEGRATIONS = [
-  { service: "privatbank", name: "ПриватБанк" },
-  { service: "dubidoc", name: "Дубідок" },
-  { service: "moeosbb", name: "Моє ОСББ" },
+  {
+    service: "privatbank",
+    name: "ПриватБанк",
+    description: "Опитування платежів через Автоклієнт API",
+  },
+  { service: "dubidoc", name: "Дубідок", description: "Відправка актів та опитування статусів" },
+  { service: "moeosbb", name: "Моє ОСББ", description: "Синхронізація реквізитів клієнтів" },
 ] as const;

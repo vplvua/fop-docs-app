@@ -9,7 +9,7 @@
 1. **Хостинг застосунку — Railway**, проєкт `fop-docs-app`, середовище `production`, регіон EU West (Amsterdam). Сервіс `web` — довгоживучий Node.js-процес (`next start`), збірка Railpack.
 2. **PostgreSQL — Railway Postgres 18** у тому ж проєкті, доступ із `web` приватною мережею (`postgres.railway.internal`). Публічного TCP-проксі немає; для разових операцій (дамп/restore) він створюється тимчасово.
 3. **Драйвер — `pg` + `drizzle-orm/node-postgres`**, один пул на процес. `POSTGRES_URL` — reference-змінна на `Postgres.DATABASE_URL`.
-4. **Cron — окремий Railway-сервіс `cron`** з розкладом `0 * * * *`: запускає `scripts/cron-dispatch.mjs`, який викликає `/api/cron/*` сервісу `web` з `CRON_SECRET` (ПриватБанк щогодини, Дубідок кожні 6 годин, Моє ОСББ о 04:00 UTC).
+4. **Cron — окремий Railway-сервіс `cron`** з розкладом `*/15 * * * *` (спершу `0 * * * *`, змінено 2026-12-11): запускає `scripts/cron-dispatch.mjs`, який викликає `/api/cron/*` сервісу `web` з `CRON_SECRET` (ПриватБанк щогодини, Дубідок кожні 6 годин, Моє ОСББ о 04:00 UTC).
 5. **Інфраструктура як код — `.railway/railway.ts`** (Railway IaC): сервіси, база, регіон, команди, перелік змінних. Значення секретів у файл не потрапляють (`preserve()`), задаються `railway variable set KEY --stdin`.
 6. **PDF** рендериться в процесі `web` на вимогу (`@react-pdf/renderer`, D-040) і ніде не зберігається. Обʼєктне сховище (Vercel Blob) не використовується і не потрібне.
 7. **Бекапи** — розклад бекапів тому Postgres засобами Railway (daily + weekly); окремо — локальний `pg_dump` перед ризикованими операціями.

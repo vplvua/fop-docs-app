@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { TICK_MINUTES } from "@/lib/cron/due-jobs";
 import { logger } from "@/lib/logging";
 import { setSettingValue } from "@/lib/settings";
 
@@ -21,10 +22,13 @@ export async function updateIntervals(
   const dubHrs = Number(formStr(formData, "dubidocHours"));
   const schedule = formStr(formData, "moeosbbSchedule");
 
-  if (Number.isNaN(pbMin) || pbMin < 1)
-    return { status: "error", message: "Інтервал ПриватБанку має бути ≥ 1" };
-  if (Number.isNaN(dubHrs) || dubHrs < 1)
-    return { status: "error", message: "Інтервал Дубідок має бути ≥ 1" };
+  if (!Number.isInteger(pbMin) || pbMin < TICK_MINUTES || pbMin % TICK_MINUTES !== 0)
+    return {
+      status: "error",
+      message: `Інтервал ПриватБанку має бути кратним ${String(TICK_MINUTES)} хв (не менше ${String(TICK_MINUTES)})`,
+    };
+  if (!Number.isInteger(dubHrs) || dubHrs < 1)
+    return { status: "error", message: "Інтервал Дубідок має бути цілим числом годин ≥ 1" };
   if (!schedule || !["daily", "first", "last", "manual"].includes(schedule))
     return { status: "error", message: "Невірний розклад sync" };
 

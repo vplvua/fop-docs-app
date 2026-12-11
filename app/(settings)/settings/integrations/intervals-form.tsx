@@ -37,7 +37,8 @@ export function IntervalsForm({
             id="privatbankMinutes"
             name="privatbankMinutes"
             type="number"
-            min={1}
+            min={15}
+            step={15}
             defaultValue={defaults.privatbankMinutes}
             aria-label="Інтервал ПриватБанку в хвилинах"
             className="block h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-ring"
@@ -52,6 +53,7 @@ export function IntervalsForm({
             name="dubidocHours"
             type="number"
             min={1}
+            step={1}
             defaultValue={defaults.dubidocHours}
             aria-label="Інтервал Дубідок в годинах"
             className="block h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-ring"
