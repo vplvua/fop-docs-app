@@ -92,3 +92,22 @@ Covers: TC-HOST-02.
 
 - **WHEN** the build route table is inspected
 - **THEN** every admin page SHALL be listed as dynamic (`ƒ`), not static
+
+### Requirement: Long-running cron endpoints answer before the work completes
+
+A cron endpoint whose work can exceed the 5-minute limit of the hosting HTTP edge SHALL start the work in the background and respond `202` immediately, reporting the outcome through logs and `integration_health` instead of the HTTP response. `GET /api/cron/dubidoc-poll` SHALL behave this way (DubiDoc rate limiting makes a full poll of pending acts take tens of minutes). While a poll is in flight, a further trigger SHALL NOT start a second one and SHALL respond `202` with `started: false`. The `CRON_SECRET` check SHALL still happen before anything is started.
+
+#### Scenario: Poll is started and acknowledged
+
+- **WHEN** the dispatcher calls `/api/cron/dubidoc-poll` with a valid secret and no poll is running
+- **THEN** the endpoint SHALL respond `202` with `started: true` without waiting for the poll, and the poll SHALL log `cron.dubidoc_poll` with its counts when it finishes
+
+#### Scenario: Overlapping trigger is ignored
+
+- **WHEN** the endpoint is called while a previous poll is still running
+- **THEN** it SHALL respond `202` with `started: false` and SHALL NOT start another poll
+
+#### Scenario: Unauthorized trigger starts nothing
+
+- **WHEN** the endpoint is called without a valid `CRON_SECRET`
+- **THEN** it SHALL respond `401` and no poll SHALL start
