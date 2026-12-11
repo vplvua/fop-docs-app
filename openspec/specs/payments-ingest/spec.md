@@ -8,7 +8,7 @@ PrivatBank Автоклієнт API polling, payment storage, and payments UI. C
 
 ### Requirement: Cron polls PrivatBank API on interval
 
-The system SHALL run a cron job (`0 * * * *`) that calls the PrivatBank Автоклієнт API to fetch incoming transactions. The request period SHALL be an overlapping window of `2 × Settings.privatbank_polling_interval_minutes` ending at the current time. Each transaction SHALL be inserted into the `payments` table with `status = received`.
+The system SHALL call the PrivatBank Автоклієнт API to fetch incoming transactions from a cron job that runs every `Settings.privatbank_polling_interval_minutes` (default 60; a multiple of 15, see the `deployment` capability). The request period SHALL be an overlapping window of `2 × Settings.privatbank_polling_interval_minutes` ending at the current time. Each transaction SHALL be inserted into the `payments` table with `status = received`.
 
 Covers: FR-PAY-01, FR-PAY-02.
 
