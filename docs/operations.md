@@ -31,6 +31,12 @@ Railway-проєкт `fop-docs-app`, середовище `production`, регі
 - **Вручну** (гілка, гаряча правка): `railway up --service web` — деплоїть **локальний
   стан робочої теки**, не git.
 
+Перевірити, що push справді викотився: `railway deployment list --service web` — у
+верхньому рядку має бути хеш коміту з `main`. Якщо деплою немає — перепідключити джерело
+(`railway service source connect --repo vplvua/fop-docs-app --branch main --service web`,
+те саме для `cron`) і перевірити, що Railway GitHub App має доступ до репозиторію
+(GitHub → Settings → Applications → Railway → Repository access).
+
 Перед стартом нової версії Railway виконує `node scripts/migrate.mjs`; якщо міграція
 падає — деплой зупиняється, працює попередня версія. Нова версія отримує трафік після
 успішного `/api/health`.
