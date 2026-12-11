@@ -43,7 +43,7 @@ export default defineRailway(() => {
     },
   });
 
-  // Railway allows one schedule per service, so a single hourly run fans out to
+  // Railway allows one schedule per service, so a single run every 15 minutes fans out to
   // the three /api/cron/* endpoints (see scripts/cron-dispatch.mjs). It calls
   // the web service over its stable Railway domain, independent of custom DNS.
   const cron = service("cron", {
@@ -51,7 +51,7 @@ export default defineRailway(() => {
     build: { builder: "RAILPACK", buildCommand: "echo 'cron service: no build step'" },
     start: "node scripts/cron-dispatch.mjs",
     replicas: { [REGION]: 1 },
-    deploy: { cronSchedule: "0 * * * *", restartPolicyType: "NEVER" },
+    deploy: { cronSchedule: "*/15 * * * *", restartPolicyType: "NEVER" },
     env: {
       APP_URL: "https://web-production-41ad6f22.up.railway.app",
       CRON_SECRET: web.env.CRON_SECRET,
