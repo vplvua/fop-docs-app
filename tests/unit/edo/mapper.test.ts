@@ -29,7 +29,7 @@ function makeAct(overrides: Partial<Act> = {}): Act {
     fopSnapshot: null,
     serviceDescription: "Доступ до сервісу за період 3 міс.",
     edoProvider: "dubidoc",
-    pdfFileUrl: "https://blob.vercel-storage.com/acts/act-001.pdf",
+    pdfFileUrl: "generated",
     edoDocId: null,
     edoStatus: null,
     sentToEdoAt: null,

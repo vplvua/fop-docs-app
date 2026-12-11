@@ -1,22 +1,28 @@
 "use server";
 
+import { after } from "next/server";
+
 import type { RegenerateAllResult } from "@/lib/acts/regenerate-all";
 import { regenerateAllActs } from "@/lib/acts/regenerate-all";
-import type { PollResult } from "@/lib/edo/poll-dubidoc";
-import { pollDubidocStatuses } from "@/lib/edo/poll-dubidoc";
+import { startDubidocPoll } from "@/lib/edo/poll-runner";
 import type { SyncResult } from "@/lib/external-apis/moeosbb/sync";
 import { runMoeosbbSync } from "@/lib/external-apis/moeosbb/sync";
 
+/**
+ * Starts the DubiDoc status poll in the background and returns at once: a full
+ * poll takes 20+ minutes, so the browser must not wait for it. `started` is
+ * false when a poll (manual or cron) is already in flight.
+ */
+// eslint-disable-next-line require-await -- server actions must be async
 export async function triggerDubidocPollAction(): Promise<{
   ok: boolean;
-  result?: PollResult;
+  started?: boolean;
   error?: string;
 }> {
   try {
-    const result = await pollDubidocStatuses();
-    return { ok: true, result };
+    return { ok: true, started: startDubidocPoll(after, "manual") };
   } catch {
-    return { ok: false, error: "Помилка опитування статусів Дубідок" };
+    return { ok: false, error: "Не вдалося запустити опитування статусів Дубідок" };
   }
 }
 

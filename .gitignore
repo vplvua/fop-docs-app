@@ -37,8 +37,6 @@ yarn-error.log*
 # ...but the shared template IS committed (no secrets, documents required vars)
 !.env.example
 
-# vercel
-.vercel
 
 # typescript
 *.tsbuildinfo

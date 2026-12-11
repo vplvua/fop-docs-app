@@ -187,15 +187,6 @@ After a successful sync, `Client.last_sync_at` SHALL be set to `now()` for every
 - **WHEN** the sync successfully merges data for a client with `moeosbb_user_id = 42`
 - **THEN** `Client.last_sync_at` SHALL be set to `now()`
 
-### Requirement: Cron registered in vercel.ts
-
-The MoeOSBB sync cron SHALL be registered in `vercel.ts` at path `/api/cron/moeosbb-sync` with schedule `0 4 * * *` (daily at 04:00 UTC, after the 03:00 hosting replica refresh).
-
-#### Scenario: Cron registered
-
-- **WHEN** `vercel.ts` is loaded
-- **THEN** the crons array SHALL include `{ path: "/api/cron/moeosbb-sync", schedule: "0 4 * * *" }`
-
 ### Requirement: CRON_SECRET guard on cron handler
 
 The cron handler SHALL verify `Authorization: Bearer <CRON_SECRET>` header, consistent with existing cron handlers (privatbank-poll, dubidoc-poll).

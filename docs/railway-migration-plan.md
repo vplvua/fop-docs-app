@@ -31,22 +31,23 @@ Vercel Cron-и у `vercel.ts`; домен `docs.moeosbb.com` → Vercel. Vercel 
 ньому збігається з продом), `MOEOSBB_SYNC_URL` — з preview-середовища (токен збігається з
 продом). Обидві перевіряються першим успішним запуском відповідного cron-а.
 
-## Що лишилось
+## Після переїзду (2026-12-11)
 
-1. **DNS (людина):** додати TXT-запис `_railway-verify.docs` (значення — `railway domain status
-docs.moeosbb.com --service web`). CNAME уже замінено, але без TXT Railway не видає
-   сертифікат для `docs.moeosbb.com`.
-2. **Перші планові запуски:** `dubidoc-poll` (00/06/12/18 UTC) і `moeosbb-sync` (04:00 UTC) —
-   глянути `railway cron list --service cron` і банер здоровʼя на дашборді.
-3. **Через 1–2 тижні:** видалити Vercel-проєкт і Neon-інтеграцію, локальні `.vercel/`,
-   `.env.vercel-check`, `.env.local.neon-backup`, рядок `NEON_PROD_URL` з `.env.local`;
-   вимкнути плагін `vercel` у `.claude/settings.local.json`; `openspec archive migrate-to-railway`.
+- DNS: CNAME `docs` і TXT `_railway-verify.docs` додано, сертифікат `docs.moeosbb.com` видано.
+- Логін паролем перевірено власником.
+- Усі три cron-задачі відпрацювали на Railway (`moeosbb-sync`: 480 отримано, 439 зіставлено).
+- `dubidoc-poll` триває 22–26 хв (ліміт запитів Дубідок, ~260 актів) і впирався в 5-хвилинний
+  ліміт HTTP-edge Railway → cron і кнопка на дашборді тепер запускають опитування у фоні
+  (`lib/edo/poll-runner.ts`) і відповідають одразу.
+- Auto-deploy: сервісам `web` і `cron` підключено GitHub-джерело (`main`). Спершу не працювало,
+  бо Railway GitHub App не мав доступу до репозиторію — доступ надано, тригери створено.
+- Прибрано локальні залишки Vercel/Neon (`.vercel/`, env-файли, плагін `vercel` у Claude Code).
 
-Зроблено після merge (2026-12-10): логін паролем перевірено власником; сервісам `web` і
-`cron` підключено GitHub-джерело (`main`) — auto-deploy працює.
+## Що лишилось (людина)
 
-## Відкат
+1. Видалити Vercel-проєкт `fop-docs-app` (Settings → General → Delete Project).
+2. Видалити Neon-базу `neon-fop-docs` (Neon project `odd-tree-94681936`): Vercel → Storage, або
+   Neon-консоль. Після цього зʼєднання з Neon ніде не лишається.
 
-Поки Vercel і Neon не видалені: зняти паузу з Vercel-проєкту, повернути CNAME, зупинити
-сервіс `cron` у Railway. Дані, що зʼявились у Railway за цей час, доведеться перенести
-назад дампом.
+Відкат після видалення неможливий; страховка — бекапи тому Railway і дамп
+`backups/neon-prod-2026-12-10.dump`.

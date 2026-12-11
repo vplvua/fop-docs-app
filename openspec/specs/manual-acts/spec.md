@@ -83,7 +83,7 @@ Covers: FR-MACT-06, FR-MACT-07.
 #### Scenario: Number, snapshots and PDF produced
 
 - **WHEN** a manual act is created for a client with an existing act `12/2025` in that month
-- **THEN** the new act SHALL be numbered `12/2025/2`, carry client/contract/FOP snapshots, and have a PDF generated and stored in Blob
+- **THEN** the new act SHALL be numbered `12/2025/2`, carry client/contract/FOP snapshots, and have a PDF generated
 
 #### Scenario: Sent to DubiDoc for signing
 
