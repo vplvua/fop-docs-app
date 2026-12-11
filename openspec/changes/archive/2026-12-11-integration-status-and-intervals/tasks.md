@@ -14,4 +14,4 @@
 ## 3. Docs and rollout
 
 - [x] 3.1 `docs/operations.md`, `.env.example`, ADR D-043 note, `docs/current-state.md`
-- [ ] 3.2 After merge: `railway config apply`, verify a quarter-hour tick and an hourly tick in `railway logs --service cron`
+- [x] 3.2 After merge: `railway config apply`, verify a quarter-hour tick and an hourly tick in `railway logs --service cron`
