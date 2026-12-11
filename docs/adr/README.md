@@ -55,8 +55,8 @@
 | D-031 | Стек адмінки: Next.js (App Router) + Tailwind + shadcn/ui                          | [D-031-admin-stack.md](D-031-admin-stack.md)                         |
 | D-032 | Автентифікація адмінки: email/password без 2FA в MVP                               | [D-032-auth.md](D-032-auth.md)                                       |
 | D-033 | Розділ "Договори" в адмінці: повноцінний CRUD                                      | [D-033-contracts-section.md](D-033-contracts-section.md)             |
-| D-034 | Хостинг і інфраструктура: Vercel + Neon Postgres + Vercel Blob                     | [D-034-vercel-hosting.md](D-034-vercel-hosting.md)                   |
-| D-035 | CI/CD: GitHub + Vercel auto-deploy; GitHub Actions для тестів і lint               | [D-035-cicd.md](D-035-cicd.md)                                       |
+| D-034 | Хостинг: Vercel + Neon + Vercel Blob — **переглянуто D-043**                       | [D-034-vercel-hosting.md](D-034-vercel-hosting.md)                   |
+| D-035 | CI/CD: GitHub + Vercel auto-deploy — **переглянуто D-044**                         | [D-035-cicd.md](D-035-cicd.md)                                       |
 | D-036 | Зовнішнє ЕДО (Вчасно): `vchasno_external` як другий канал оформлення актів         | [D-036-vchasno-external.md](D-036-vchasno-external.md)               |
 | D-037 | Quality gates stack: oxlint + prettier + vitest + qa-verify + hooks + RBP          | [D-037-quality-gates-stack.md](D-037-quality-gates-stack.md)         |
 | D-038 | Drizzle ORM як шар доступу до Postgres                                             | [D-038-drizzle-orm.md](D-038-drizzle-orm.md)                         |

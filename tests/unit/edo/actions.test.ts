@@ -44,8 +44,13 @@ vi.mock("@/lib/external-apis/dubidoc", async (importActual) => {
   };
 });
 
-vi.mock("@/lib/edo/poll-dubidoc", () => ({
-  pollDubidocStatuses: vi.fn(),
+vi.mock("@/lib/edo/poll-runner", () => ({
+  startDubidocPoll: vi.fn(),
+}));
+
+vi.mock("next/server", async (importActual) => ({
+  ...(await importActual<typeof import("next/server")>()),
+  after: vi.fn(),
 }));
 
 import { sendActToDubidoc } from "@/lib/edo/send-to-dubidoc";
@@ -66,14 +71,14 @@ import {
 } from "@/app/(dashboard)/acts/[id]/act-actions";
 import { triggerDubidocPollAction } from "@/app/(dashboard)/dashboard-actions";
 import { refreshActSnapshots } from "@/lib/acts/refresh-snapshots";
-import { pollDubidocStatuses } from "@/lib/edo/poll-dubidoc";
+import { startDubidocPoll } from "@/lib/edo/poll-runner";
 
 const mockSend = vi.mocked(sendActToDubidoc);
 const mockGetStatus = vi.mocked(getDocumentStatus);
 const mockGenerateLink = vi.mocked(generateSigningLink);
 const mockDeleteLinks = vi.mocked(deleteSigningLinks);
 const mockSendDocument = vi.mocked(sendDocument);
-const mockPoll = vi.mocked(pollDubidocStatuses);
+const mockStartPoll = vi.mocked(startDubidocPoll);
 
 describe("retryDubidocSendAction", () => {
   beforeEach(() => {
@@ -338,23 +343,23 @@ describe("regeneratePdfAction snapshot refresh", () => {
 describe("triggerDubidocPollAction", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("returns ok with poll result", async () => {
-    mockPoll.mockResolvedValueOnce({
-      total: 5,
-      signed: 2,
-      waiting: 1,
-      deleted: 0,
-      refused: 1,
-      unchanged: 2,
-      errors: 0,
-    });
+  it("starts a background poll and returns immediately", async () => {
+    mockStartPoll.mockReturnValueOnce(true);
     const result = await triggerDubidocPollAction();
-    expect(result.ok).toBe(true);
-    expect(result.result?.signed).toBe(2);
+    expect(result).toEqual({ ok: true, started: true });
+    expect(mockStartPoll).toHaveBeenCalledWith(expect.any(Function), "manual");
   });
 
-  it("returns error on failure", async () => {
-    mockPoll.mockRejectedValueOnce(new Error("fail"));
+  it("reports when a poll is already running", async () => {
+    mockStartPoll.mockReturnValueOnce(false);
+    const result = await triggerDubidocPollAction();
+    expect(result).toEqual({ ok: true, started: false });
+  });
+
+  it("returns error when the poll cannot be started", async () => {
+    mockStartPoll.mockImplementationOnce(() => {
+      throw new Error("fail");
+    });
     const result = await triggerDubidocPollAction();
     expect(result.ok).toBe(false);
     expect(result.error).toBeDefined();

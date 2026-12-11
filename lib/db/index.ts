@@ -32,8 +32,8 @@ if (process.env.NODE_ENV !== "production") {
 export const db = drizzle({ client: pool, schema, casing: "snake_case" });
 
 /**
- * Historical alias from the Neon era, when transactions needed a separate
- * websocket driver. Both names now share one node-postgres pool.
+ * Historical alias: transactions once needed a separate driver instance.
+ * Both names now share one node-postgres pool.
  */
 export const dbPool = db;
 

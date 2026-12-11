@@ -8,7 +8,7 @@ DubiDoc EDO integration — automatic act sending via POST /api/v1/documents, po
 
 ### Requirement: Auto-send act to DubiDoc after creation
 
-For acts with `edo_provider = dubidoc`, the system SHALL automatically send the act to DubiDoc via `POST /api/v1/documents` after the PDF has been successfully generated and stored in Blob. The request SHALL include: `file` (base64-encoded PDF), `filename`, `title`, `date` = `act_date`, `number`, `amount`, `signatureType = "external"`, `workflowType = "sequential"`. The `amount` field SHALL be the act's stored total `amount` expressed in **kopiykas** (integer minor units) — i.e. `round(act.amount × 100)` — because DubiDoc interprets the value in kopiykas (sending hryvnias makes the displayed sum 100× too small). The `amount` SHALL be derived from `act.amount` (the actual paid total), NOT from `unit_price × quantity`, so discounted annual acts carry the correct sum. On successful response, the system SHALL set `Act.status = sent_to_edo`, `Act.edo_doc_id = <response.id>`, `Act.sent_to_edo_at = now()`.
+For acts with `edo_provider = dubidoc`, the system SHALL automatically send the act to DubiDoc via `POST /api/v1/documents` after the PDF has been successfully generated. The request SHALL include: `file` (base64-encoded PDF), `filename`, `title`, `date` = `act_date`, `number`, `amount`, `signatureType = "external"`, `workflowType = "sequential"`. The `amount` field SHALL be the act's stored total `amount` expressed in **kopiykas** (integer minor units) — i.e. `round(act.amount × 100)` — because DubiDoc interprets the value in kopiykas (sending hryvnias makes the displayed sum 100× too small). The `amount` SHALL be derived from `act.amount` (the actual paid total), NOT from `unit_price × quantity`, so discounted annual acts carry the correct sum. On successful response, the system SHALL set `Act.status = sent_to_edo`, `Act.edo_doc_id = <response.id>`, `Act.sent_to_edo_at = now()`.
 
 Covers: FR-EDO-01, FR-EDO-04, NFR-PERF-04.
 
@@ -304,14 +304,19 @@ When `Act.edo_status = "refused"`, the act detail page SHALL display a "Кліє
 
 ### Requirement: Dashboard DubiDoc poll trigger
 
-The dashboard SHALL include a "Опитати статуси Дубідок" button that triggers the same polling logic as the cron, outside of the cron schedule.
+The dashboard SHALL include a "Опитати статуси Дубідок" button that triggers the same polling logic as the cron, outside of the cron schedule. Because a full poll takes tens of minutes (DubiDoc rate limiting), the button SHALL start the poll in the background and return immediately with a message that the poll has been started; it SHALL NOT wait for the poll to finish. If a poll (started by the cron or by the button) is already running, the button SHALL NOT start another one and SHALL tell the admin that a poll is already in progress. The cron endpoint and the button SHALL share one in-flight guard.
 
 Covers: FR-UI-03.
 
 #### Scenario: Manual poll from dashboard
 
-- **WHEN** the admin clicks "Опитати статуси Дубідок" on the dashboard
-- **THEN** the system SHALL poll DubiDoc for all acts with `status ∈ {sent_to_edo, waiting_for_client_sign} AND edo_provider = dubidoc` and update statuses
+- **WHEN** the admin clicks "Опитати статуси Дубідок" on the dashboard and no poll is running
+- **THEN** the system SHALL start polling DubiDoc in the background for all acts with `status ∈ {sent_to_edo, waiting_for_client_sign} AND edo_provider = dubidoc`, and the button SHALL immediately report that the poll has been started
+
+#### Scenario: Poll already in progress
+
+- **WHEN** the admin clicks the button while a poll started by the cron or by an earlier click is still running
+- **THEN** no second poll SHALL start and the button SHALL report that a poll is already in progress
 
 ### Requirement: Integration health tracking for DubiDoc
 
@@ -326,15 +331,6 @@ Both the send and polling operations SHALL update `integration_health` for `serv
 
 - **WHEN** the polling cron encounters a DubiDoc API error
 - **THEN** `integration_health` for `dubidoc` SHALL have `last_error_at`, `last_error_code`, and `last_error_message` updated
-
-### Requirement: DubiDoc cron registered in vercel.ts
-
-The DubiDoc polling cron SHALL be registered in `vercel.ts` at path `/api/cron/dubidoc-poll` with schedule `0 */6 * * *` (every 6 hours).
-
-#### Scenario: Cron registered
-
-- **WHEN** `vercel.ts` is loaded
-- **THEN** the crons array SHALL include `{ path: "/api/cron/dubidoc-poll", schedule: "0 */6 * * *" }`
 
 ### Requirement: In-app FOP signing via embedded DubiDoc link
 

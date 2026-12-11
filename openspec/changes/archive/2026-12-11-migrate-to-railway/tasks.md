@@ -27,12 +27,13 @@
 - [x] 4.1 Smoke на `*.up.railway.app`: сторінки під сесією, PDF акту, cron-ендпоінт без секрету → 401, запуск `cron` → `privatbank-poll` 200
 - [x] 4.1a Логін паролем у браузері (людина)
 - [x] 4.2 Домен `docs.moeosbb.com`: додано в Railway; CNAME `docs` → `b0g489ck.up.railway.app` замінено
-- [ ] 4.2a TXT `_railway-verify.docs` для видачі сертифіката (людина)
+- [x] 4.2a TXT `_railway-verify.docs` для видачі сертифіката (людина)
 - [x] 4.3 Перший щогодинний запуск `cron` відпрацював
 
 ## 4b. Після переїзду
 
 - [x] 4b.1 `dubidoc-poll`: відповідь 202 + робота у фоні (`after()`), захист від паралельного запуску — запуск тривав 22–26 хв і обривався 5-хвилинним лімітом HTTP-edge Railway (502 у диспетчера)
+- [x] 4b.2 Кнопка «Опитати статуси Дубідок»: той самий фоновий запуск (`lib/edo/poll-runner.ts`, спільний захист від паралельного запуску з cron)
 
 ## 5. Документація
 
@@ -40,4 +41,4 @@
 - [x] 5.2 `docs/operations.md` — переписати під Railway
 - [x] 5.3 `AGENTS.md`, `README.md`, `docs/prd.md`, `openspec/project.md`, `tests/mocks/README.md`, `docs/current-state.md`
 - [x] 5.4 Після merge у `main`: додати `source: github("vplvua/fop-docs-app")` сервісам `web` і `cron` у `.railway/railway.ts` → `railway config apply` (auto-deploy)
-- [ ] 5.5 Після стабільної роботи: видалити Vercel-проєкт і Neon (людина), `.vercel/`, `.env.vercel-check`
+- [x] 5.5 Прибрано локальні залишки Vercel/Neon (`.vercel/`, `.env.vercel-check`, плагін); видалення Vercel-проєкту і Neon-бази в їхніх консолях — за власником (див. `docs/railway-migration-plan.md`)
